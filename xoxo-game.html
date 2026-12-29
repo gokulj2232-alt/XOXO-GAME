@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XOXO Game</title>
+<style>
+  :root{--bg:#1f4d45;--line:#e8efe9;--x:#ffd166;--o:#ff9bb0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;display:grid;place-items:center;padding:16px;
+       background:var(--bg);color:var(--line);font-family:"Comic Sans MS","Chalkboard SE",cursive;text-align:center}
+  main{width:min(92vw,380px)}
+  h1{font-size:2.4rem;margin-bottom:12px}
+  button,select{font:inherit;color:inherit;background:transparent;cursor:pointer}
+  select,.btn{border:2px solid var(--line);border-radius:8px;padding:8px 14px}
+  select option{background:var(--bg)}
+  .score{display:flex;justify-content:space-between;margin:16px 0}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);aspect-ratio:1}
+  .cell{border:0;font-size:clamp(3rem,18vw,4.5rem);line-height:1}
+  .cell:nth-child(-n+6){border-bottom:5px solid var(--line)}
+  .cell:not(:nth-child(3n)){border-right:5px solid var(--line)}
+  .x{color:var(--x)} .o{color:var(--o)}
+  .win{background:rgba(255,255,255,.18)}
+  button:focus-visible,select:focus-visible{outline:3px solid var(--x);outline-offset:-3px}
+  #status{font-size:1.3rem;margin:16px 0;min-height:1.6em}
+  .actions{display:flex;gap:12px;justify-content:center}
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="x">X</span><span class="o">O</span><span class="x">X</span><span class="o">O</span></h1>
+  <select id="mode" aria-label="Game mode">
+    <option value="2p">2 players</option>
+    <option value="cpu">Play vs computer</option>
+  </select>
+  <div class="score">
+    <span class="x">X: <b id="sx">0</b></span>
+    <span>Draws: <b id="sd">0</b></span>
+    <span class="o">O: <b id="so">0</b></span>
+  </div>
+  <div class="board" id="board"></div>
+  <p id="status" aria-live="polite"></p>
+  <div class="actions">
+    <button class="btn" id="again">New round</button>
+    <button class="btn" id="reset">Reset score</button>
+  </div>
+</main>
+
+<script>
+const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const $ = id => document.getElementById(id);
+let board, turn, over, timer;
+let score = {X:0, O:0, D:0};
+
+const cells = Array.from({length:9}, (_, i) => {
+  const b = document.createElement('button');
+  b.className = 'cell';
+  b.onclick = () => {
+    const cpuTurn = $('mode').value === 'cpu' && turn === 'O';
+    if (!cpuTurn) play(i);
+  };
+  $('board').appendChild(b);
+  return b;
+});
+
+function newRound(){
+  clearTimeout(timer);
+  board = Array(9).fill('');
+  turn = 'X';
+  over = false;
+  cells.forEach((c, i) => {
+    c.textContent = '';
+    c.className = 'cell';
+    c.setAttribute('aria-label', 'Square ' + (i+1) + ', empty');
+  });
+  $('status').textContent = "X's turn";
+}
+
+function play(i){
+  if (over || board[i]) return;
+  board[i] = turn;
+  cells[i].textContent = turn;
+  cells[i].classList.add(turn.toLowerCase());
+  cells[i].setAttribute('aria-label', 'Square ' + (i+1) + ', ' + turn);
+
+  const line = WINS.find(w => w.every(n => board[n] === turn));
+  if (line) {
+    line.forEach(n => cells[n].classList.add('win'));
+    return end(turn, turn + ' wins!');
+  }
+  if (board.every(Boolean)) return end('D', "It's a draw!");
+
+  turn = turn === 'X' ? 'O' : 'X';
+  $('status').textContent = turn + "'s turn";
+  if ($('mode').value === 'cpu' && turn === 'O') timer = setTimeout(cpuMove, 400);
+}
+
+function end(key, message){
+  over = true;
+  score[key]++;
+  $('status').textContent = message;
+  showScore();
+}
+
+function showScore(){
+  $('sx').textContent = score.X;
+  $('so').textContent = score.O;
+  $('sd').textContent = score.D;
+}
+
+// Computer: win, else block, else centre, else random
+function cpuMove(){
+  const free = board.map((v, i) => v ? null : i).filter(i => i !== null);
+  const finish = p => free.find(i => WINS.some(w =>
+    w.includes(i) && w.every(n => n === i || board[n] === p)));
+  let move = finish('O') ?? finish('X') ??
+    (board[4] ? free[Math.floor(Math.random() * free.length)] : 4);
+  play(move);
+}
+
+function resetAll(){
+  score = {X:0, O:0, D:0};
+  showScore();
+  newRound();
+}
+
+$('again').onclick = newRound;
+$('reset').onclick = resetAll;
+$('mode').onchange = resetAll;
+newRound();
+</script>
+</body>
+</html>
